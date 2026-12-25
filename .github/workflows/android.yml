@@ -1,0 +1,68 @@
+name: Android APK
+
+# Builds the offline APK from whatever the site currently is on main, and republishes it
+# to the fixed "latest" release so the download link never changes:
+#   https://github.com/ghanmtaher-cpu/noor-al-bayan/releases/download/latest/app-debug.apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then
+            echo "sdkmanager not found at $SDKM" >&2
+            exit 1
+          fi
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Build APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: bash android/build.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: noor-al-bayan-apk
+          path: android/build/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish to the latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=android/build/app-debug.apk
+          if ! gh release view latest > /dev/null 2>&1; then
+            gh release create latest \
+              --title "أحدث نسخة" \
+              --notes "آخر بناء تلقائي لتطبيق نور البيان — APK يشتغل بدون إنترنت."
+          fi
+          gh release upload latest "$APK" --clobber
