@@ -10,10 +10,13 @@
         background:#faf6ea;color:#2b2b33;font-family:'Cairo',system-ui,sans-serif;z-index:9999;text-align:center;padding:24px}
   #boot.is-done{opacity:0;pointer-events:none;transition:opacity .25s}
   #boot .b-ring{width:44px;height:44px;border-radius:50%;border:4px solid #e8dfc6;border-top-color:#d9a41f;animation:bspin .9s linear infinite}
-  #boot .b-t{font-size:18px;font-weight:700}
-  #boot .b-s{font-size:13px;opacity:.6;max-width:300px;line-height:1.7}
+  #boot .b-t{font-size:19px;font-weight:700;line-height:1.5}
+  #boot .b-s{font-size:14px;opacity:.65;max-width:320px;line-height:1.7}
+  #boot .b-e{display:none;font:12px/1.6 ui-monospace,monospace;opacity:.45;max-width:320px;word-break:break-word;direction:ltr;text-align:left}
   #boot.is-err .b-ring{display:none}
   #boot.is-err .b-t{color:#8a2b2b}
+  #boot.is-err .b-e{display:block}
+  #boot.is-warn .b-ring{animation-duration:2.2s}
   @keyframes bspin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion: reduce){#boot .b-ring{animation-duration:3s}}
 </style>
@@ -23,43 +26,123 @@
   <div class="b-ring" aria-hidden="true"></div>
   <div class="b-t">بيحمّل الكتاب…</div>
   <div class="b-s">لحظة واحدة</div>
+  <div class="b-e"></div>
 </div>
 <div id="root"></div>
 <script>
+(function () {
+  var boot = document.getElementById('boot');
+  var title = boot.querySelector('.b-t');
+  var sub = boot.querySelector('.b-s');
+  var detail = boot.querySelector('.b-e');
+  var root = document.getElementById('root');
+  var T0 = Date.now();
+  var TIMEOUT = 120000;
+  var done = false;
+
+  function show(cls, t, s) {
+    boot.className = cls;
+    title.textContent = t;
+    if (s !== undefined) sub.textContent = s;
+  }
+  function fail(t, s, why) {
+    if (done) return;
+    show('is-err', t, s);
+    if (why) detail.textContent = String(why).split('\n')[0].slice(0, 160);
+  }
+  function warn(t, s) { if (!done) show('is-warn', t, s); }
+
   window.instinctFile = { initialRoute: '/', route: function () {} };
+
+  // ---- ١) فحص المتصفح قبل أي ملف خارجي: لو مش بيفهم كود الصفحة، نقول له على طول
+  function can(src) {
+    try { new Function(src)(); return true; } catch (e) { return false; }
+  }
+  var modern = can('return ({a:1})?.a ?? 2')
+    && can('class A{#x=1; get(){return this.#x}}; return new A().get()')
+    && can('var o={}; o.a ??= 1; return o.a')
+    && !!window.fetch && !!window.Promise;
+  if (!modern) {
+    fail('متصفحك قديم ومش قادر يشغّل الصفحة', 'حدّث المتصفح أو افتح اللينك من كروم أو سفاري.');
+    return;
+  }
+
+  // ---- ٢) أي خطأ في التشغيل يبان مكتوب، مش صفحة فاضية
   window.__noorFail = function (why) {
-    var b = document.getElementById('boot');
-    if (!b) return;
-    b.className = 'is-err';
-    b.innerHTML = '<div class="b-t">حصل خطأ في التحميل</div>'
-      + '<div class="b-s">جرّب تحدّث الصفحة. لو المشكلة كملت، اتأكد من الإنترنت.</div>';
-    if (why) { try { console.error('noor:', why); } catch (e) {} }
+    fail('حصل خطأ في التشغيل', 'جرّب تحدّث الصفحة.', why);
   };
-  window.addEventListener('error', function (e) { if (!document.querySelector('#root > *')) window.__noorFail(e.message); });
-  window.addEventListener('unhandledrejection', function () { if (!document.querySelector('#root > *')) window.__noorFail('promise'); });
-  (function () {
-    var t0 = Date.now();
-    var tick = function () {
-      var root = document.getElementById('root');
-      var boot = document.getElementById('boot');
-      var ready = !!window.__noorReady;
-      if (!ready && root && root.childElementCount > 0) {
-        if (!window.__kidsAt) window.__kidsAt = Date.now();
-        if (Date.now() - window.__kidsAt > 6000) ready = true;   // احتياط: المحتوى ظاهر بقاله ٦ ثواني
-      }
-      if (ready) {
-        if (boot) { boot.className = 'is-done'; setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 400); }
-        return;
-      }
-      var el = Date.now() - t0;
-      if (el > 45000) { window.__noorFail('timeout'); return; }
-      var s = boot && boot.querySelector('.b-s');
-      if (s && el > 6000) s.textContent = 'النت بطيء شوية… استنى لحظة، الكتاب بيحمّل.';
-      setTimeout(tick, 120);
-    };
-    tick();
+  window.addEventListener('error', function (e) {
+    if (root && root.childElementCount > 0) return;
+    fail('حصل خطأ في التشغيل', 'جرّب تحدّث الصفحة.', e.message);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    if (root && root.childElementCount > 0) return;
+    var r = e && e.reason;
+    fail('حصل خطأ في التشغيل', 'جرّب تحدّث الصفحة.', r && (r.message || r));
+  });
+
+  // ---- ٣) تحميل app.js بنسبة تقدّم + ٣ محاولات لو الشبكة قطعت
+  var tries = 0;
+  function load() {
+    tries += 1;
+    if (tries > 1) warn('بيحمّل الكتاب…', 'الشبكة وقفت — بحاول تاني (' + tries + '/3)');
+    fetch('assets/app.js', { cache: 'reload' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var total = +(res.headers.get('content-length') || 0);
+      if (!res.body || !res.body.getReader) return res.text();
+      var reader = res.body.getReader();
+      var got = 0;
+      var parts = [];
+      return (function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return new Blob(parts, { type: 'text/javascript' });
+          parts.push(r.value);
+          got += r.value.length;
+          if (tries === 1) {
+            if (total) sub.textContent = 'نزّل ' + Math.round((got / total) * 100) + '٪';
+            else sub.textContent = 'نزّل ' + Math.round(got / 1024) + ' كيلو';
+          }
+          return pump();
+        });
+      })();
+    }).then(function (body) {
+      var blob = body instanceof Blob ? body : new Blob([body], { type: 'text/javascript' });
+      var url = URL.createObjectURL(blob);
+      return new Promise(function (res, rej) {
+        var s = document.createElement('script');
+        s.src = url;
+        s.onload = function () { URL.revokeObjectURL(url); res(); };
+        s.onerror = function () { rej(new Error('script run failed')); };
+        document.body.appendChild(s);
+      });
+    }).catch(function (e) {
+      if (tries < 3) { setTimeout(load, 1500 * tries); return; }
+      fail('الملفات ما نزلتش — الشبكة وقفت', 'اتأكد من الإنترنت وجرّب تحدّث الصفحة.', e && e.message);
+    });
+  }
+
+  // ---- ٤) مراقبة: نشيل شاشة التحميل أول ما الكتاب يجهز، وإلا نطمّن أو نبلّغ
+  (function tick() {
+    if (done) return;
+    if (window.__noorReady || (root && root.childElementCount > 0 && Date.now() - T0 > 8000)) {
+      done = true;
+      boot.className = 'is-done';
+      setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 400);
+      return;
+    }
+    var el = Date.now() - T0;
+    if (el > TIMEOUT) {
+      fail('التحميل بطيء جدًا', 'النت بطيء. جرّب تحدّث الصفحة أو جرّب تاني بعد شوية.');
+      return;
+    }
+    if (el > 8000 && tries === 1 && boot.className !== 'is-warn') {
+      sub.textContent = 'النت بطيء شوية… استنى لحظة، الكتاب بيحمّل.';
+    }
+    setTimeout(tick, 150);
   })();
+
+  load();
+})();
 </script>
-<script src="assets/app.js" onerror="window.__noorFail('script')"></script>
 </body>
 </html>
