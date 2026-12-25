@@ -5,61 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>نور البيان</title>
 <link rel="stylesheet" href="assets/style.css">
-<style>
-  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
-        background:#faf6ea;color:#2b2b33;font-family:'Cairo',system-ui,sans-serif;z-index:9999;text-align:center;padding:24px}
-  #boot.is-done{opacity:0;pointer-events:none;transition:opacity .25s}
-  #boot .b-ring{width:44px;height:44px;border-radius:50%;border:4px solid #e8dfc6;border-top-color:#d9a41f;animation:bspin .9s linear infinite}
-  #boot .b-t{font-size:18px;font-weight:700}
-  #boot .b-s{font-size:13px;opacity:.6;max-width:300px;line-height:1.7}
-  #boot.is-err .b-ring{display:none}
-  #boot.is-err .b-t{color:#8a2b2b}
-  @keyframes bspin{to{transform:rotate(360deg)}}
-  @media (prefers-reduced-motion: reduce){#boot .b-ring{animation-duration:3s}}
-</style>
+<script>window.instinctFile={initialRoute:'/',route:function(){}};</script>
 </head>
 <body>
-<div id="boot">
-  <div class="b-ring" aria-hidden="true"></div>
-  <div class="b-t">بيحمّل الكتاب…</div>
-  <div class="b-s">لحظة واحدة</div>
-</div>
 <div id="root"></div>
-<script>
-  window.instinctFile = { initialRoute: '/', route: function () {} };
-  window.__noorFail = function (why) {
-    var b = document.getElementById('boot');
-    if (!b) return;
-    b.className = 'is-err';
-    b.innerHTML = '<div class="b-t">حصل خطأ في التحميل</div>'
-      + '<div class="b-s">جرّب تحدّث الصفحة. لو المشكلة كملت، اتأكد من الإنترنت.</div>';
-    if (why) { try { console.error('noor:', why); } catch (e) {} }
-  };
-  window.addEventListener('error', function (e) { if (!document.querySelector('#root > *')) window.__noorFail(e.message); });
-  window.addEventListener('unhandledrejection', function () { if (!document.querySelector('#root > *')) window.__noorFail('promise'); });
-  (function () {
-    var t0 = Date.now();
-    var tick = function () {
-      var root = document.getElementById('root');
-      var boot = document.getElementById('boot');
-      var ready = !!window.__noorReady;
-      if (!ready && root && root.childElementCount > 0) {
-        if (!window.__kidsAt) window.__kidsAt = Date.now();
-        if (Date.now() - window.__kidsAt > 6000) ready = true;   // احتياط: المحتوى ظاهر بقاله ٦ ثواني
-      }
-      if (ready) {
-        if (boot) { boot.className = 'is-done'; setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 400); }
-        return;
-      }
-      var el = Date.now() - t0;
-      if (el > 45000) { window.__noorFail('timeout'); return; }
-      var s = boot && boot.querySelector('.b-s');
-      if (s && el > 6000) s.textContent = 'النت بطيء شوية… استنى لحظة، الكتاب بيحمّل.';
-      setTimeout(tick, 120);
-    };
-    tick();
-  })();
-</script>
-<script src="assets/app.js" onerror="window.__noorFail('script')"></script>
+<script src="assets/app.js"></script>
 </body>
 </html>
