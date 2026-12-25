@@ -3,6 +3,9 @@ name: Android APK
 # Builds the offline APK from whatever the site currently is on main, and republishes it
 # to the fixed "latest" release so the download link never changes:
 #   https://github.com/ghanmtaher-cpu/noor-al-bayan/releases/download/latest/app-debug.apk
+#
+# The publish step deletes the old asset, uploads the new one, and then proves the link
+# really serves the new build (new asset id + identical sha256). If it cannot, the job fails.
 
 on:
   push:
@@ -60,9 +63,68 @@ jobs:
         run: |
           set -euo pipefail
           APK=android/build/app-debug.apk
+          REPO="${GITHUB_REPOSITORY}"
+          URL="https://github.com/${REPO}/releases/download/latest/app-debug.apk"
+          LOCAL_SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
+          LOCAL_BYTES="$(wc -c < "$APK")"
+          echo "built: ${LOCAL_BYTES} bytes, sha256 ${LOCAL_SHA}"
+
           if ! gh release view latest > /dev/null 2>&1; then
             gh release create latest \
               --title "أحدث نسخة" \
               --notes "آخر بناء تلقائي لتطبيق نور البيان — APK يشتغل بدون إنترنت."
           fi
-          gh release upload latest "$APK" --clobber
+
+          asset_id() {
+            gh api "repos/${REPO}/releases/tags/latest" \
+              --jq '.assets[] | select(.name=="app-debug.apk") | .id' 2>/dev/null || true
+          }
+
+          OLD_ID="$(asset_id)"
+          echo "asset id before: ${OLD_ID:-none}"
+
+          # Replace the asset outright; never trust an upload that leaves the old one in place.
+          if [ -n "${OLD_ID:-}" ]; then
+            gh release delete-asset latest app-debug.apk --yes
+          fi
+          gh release upload latest "$APK"
+
+          NEW_ID=""
+          for _ in $(seq 1 12); do
+            NEW_ID="$(asset_id)"
+            if [ -n "${NEW_ID:-}" ] && [ "${NEW_ID}" != "${OLD_ID:-}" ]; then break; fi
+            sleep 5
+          done
+          echo "asset id after:  ${NEW_ID:-none}"
+          if [ -z "${NEW_ID:-}" ] || [ "${NEW_ID}" = "${OLD_ID:-}" ]; then
+            echo "::error::release asset did not change (id ${NEW_ID:-none}, was ${OLD_ID:-none})"
+            exit 1
+          fi
+
+          # The download link must serve exactly the APK this run built.
+          REMOTE_SHA=""
+          REMOTE_BYTES=""
+          for _ in $(seq 1 12); do
+            if curl -fsSL "$URL" -o /tmp/published.apk; then
+              REMOTE_SHA="$(sha256sum /tmp/published.apk | cut -d' ' -f1)"
+              REMOTE_BYTES="$(wc -c < /tmp/published.apk)"
+              if [ "$REMOTE_SHA" = "$LOCAL_SHA" ]; then break; fi
+            fi
+            sleep 5
+          done
+          echo "published: ${REMOTE_BYTES:-?} bytes, sha256 ${REMOTE_SHA:-none}"
+          if [ "${REMOTE_SHA:-}" != "$LOCAL_SHA" ]; then
+            echo "::error::the published APK does not match the built APK"
+            exit 1
+          fi
+
+          {
+            echo "### APK published"
+            echo ""
+            echo "- link: $URL"
+            echo "- bytes: ${LOCAL_BYTES}"
+            echo "- sha256: \`${LOCAL_SHA}\`"
+            echo "- asset id: ${OLD_ID:-none} -> ${NEW_ID}"
+            echo "- version: 1.0.${{ github.run_number }} (${{ github.run_number }})"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "published and verified: $URL"
