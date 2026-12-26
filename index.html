@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>نور البيان</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230b1024'/%3E%3Cpath%20d='M32%2014c4%206%2010%208%2018%208-2%2014-9%2022-18%2026-9-4-16-12-18-26%208%200%2014-2%2018-8z'%20fill='%23ffd166'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style-3aa0546e.css">
 <style>
   #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
         background:#faf6ea;color:#2b2b33;font-family:'Cairo',system-ui,sans-serif;z-index:9999;text-align:center;padding:24px}
@@ -87,7 +87,7 @@
   function load() {
     tries += 1;
     if (tries > 1) warn('بيحمّل الكتاب…', 'الشبكة وقفت — بحاول تاني (' + tries + '/3)');
-    fetch('assets/app.js', { cache: 'reload' }).then(function (res) {
+    fetch('assets/app-3aa0546e.js', { cache: 'reload' }).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var total = +(res.headers.get('content-length') || 0);
       if (!res.body || !res.body.getReader) return res.text();
