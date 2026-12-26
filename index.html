@@ -5,28 +5,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>نور البيان</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230b1024'/%3E%3Cpath%20d='M32%2014c4%206%2010%208%2018%208-2%2014-9%2022-18%2026-9-4-16-12-18-26%208%200%2014-2%2018-8z'%20fill='%23ffd166'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style-9087f040.css">
+<link rel="stylesheet" href="assets/style-3db01ecc.css">
 <style>
-  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
-        background:#faf6ea;color:#2b2b33;font-family:'Cairo',system-ui,sans-serif;z-index:9999;text-align:center;padding:24px}
-  #boot.is-done{opacity:0;pointer-events:none;transition:opacity .25s}
-  #boot .b-ring{width:44px;height:44px;border-radius:50%;border:4px solid #e8dfc6;border-top-color:#d9a41f;animation:bspin .9s linear infinite}
-  #boot .b-t{font-size:19px;font-weight:700;line-height:1.5}
-  #boot .b-s{font-size:14px;opacity:.65;max-width:320px;line-height:1.7}
+  /* شاشة الفتح: نفس شكل صفحة البداية بالظبط، عشان التطبيق يبان فتح على طول */
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+        background:radial-gradient(120% 70% at 50% 0%, #16203f 0%, #0b1024 60%, #080c1c 100%);
+        color:#e8edff;font-family:'Cairo',system-ui,sans-serif;z-index:9999;text-align:center;padding:54px 20px 24px}
+  #boot.is-done{display:none}
+  #boot .b-k{font-size:12.5px;letter-spacing:.18em;opacity:.55;margin:0 0 10px}
+  #boot .b-t{font-size:25px;font-weight:800;line-height:1.35;margin:0 0 18px;color:#fff}
+  #boot .b-btn{width:100%;max-width:340px;height:50px;border-radius:16px;background:#ffd166;color:#2a1f00;
+        font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;
+        box-shadow:0 6px 18px rgba(255,209,102,.25)}
+  #boot .b-btn2{width:100%;max-width:340px;height:46px;border-radius:14px;background:rgba(255,255,255,.08);
+        border:1px solid rgba(255,255,255,.14);color:#e8edff;font-weight:700;font-size:14px;
+        display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+  #boot .b-hint{font-size:12.5px;opacity:.5;margin:6px 0 0}
+  #boot .b-s{font-size:13px;opacity:.6;max-width:320px;line-height:1.7;margin:10px 0 0}
   #boot .b-e{display:none;font:12px/1.6 ui-monospace,monospace;opacity:.45;max-width:320px;word-break:break-word;direction:ltr;text-align:left}
-  #boot.is-err .b-ring{display:none}
-  #boot.is-err .b-t{color:#8a2b2b}
+  #boot.is-err .b-t{color:#ff9b9b}
   #boot.is-err .b-e{display:block}
-  #boot.is-warn .b-ring{animation-duration:2.2s}
-  @keyframes bspin{to{transform:rotate(360deg)}}
-  @media (prefers-reduced-motion: reduce){#boot .b-ring{animation-duration:3s}}
 </style>
 </head>
 <body>
 <div id="boot">
-  <div class="b-ring" aria-hidden="true"></div>
-  <div class="b-t">بيحمّل الكتاب…</div>
-  <div class="b-s">لحظة واحدة</div>
+  <p class="b-k">نور البيان</p>
+  <h1 class="b-t">نِتعلّم الحروف مع نور</h1>
+  <div class="b-btn">يلا نبدأ</div>
+  <div class="b-btn2">الفهرس</div>
+  <p class="b-hint">اسحب بإيدك يمين عشان تبدأ</p>
+  <p class="b-s">بنجهّز الصوت… التطبيق جاهز للاستخدام</p>
   <div class="b-e"></div>
 </div>
 <div id="root"></div>
@@ -87,7 +95,7 @@
   function load() {
     tries += 1;
     if (tries > 1) warn('بيحمّل الكتاب…', 'الشبكة وقفت — بحاول تاني (' + tries + '/3)');
-    fetch('assets/app-9087f040.js', { cache: 'reload' }).then(function (res) {
+    fetch('assets/app-ac1040f2.js', { cache: 'reload' }).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var total = +(res.headers.get('content-length') || 0);
       if (!res.body || !res.body.getReader) return res.text();
@@ -128,7 +136,7 @@
     if (window.__noorReady || (root && root.childElementCount > 0 && Date.now() - T0 > 8000)) {
       done = true;
       boot.className = 'is-done';
-      setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 400);
+      setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 60);
       return;
     }
     var el = Date.now() - T0;
