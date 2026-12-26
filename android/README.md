@@ -18,3 +18,7 @@ https://github.com/ghanmtaher-cpu/noor-al-bayan/releases/download/latest/app-deb
 export ANDROID_HOME=/path/to/android-sdk   # فيه build-tools و platforms
 VERSION_CODE=1 VERSION_NAME=1.0.1 bash android/build.sh
 ```
+
+## الأصوات في النسخة المضغوطة (ديسمبر ٢٦)
+
+التطبيق بيستخدم ٤ باكّات صوت (`assets/audio/packs/gp1..gp4.mp3`) بيتقطّع منها ٣٥٨ مقطع، بالإضافة لـ٤٦٥ ملف mp3 منفصل لـ٢٤٢٧ مقطع. كلهم لازم يكونوا جوّه `assets/` وقت البناء، وإلا الخانة تبقى صامتة.
